@@ -1,15 +1,17 @@
-CFLAGS+=	-std=c99 -Wall -I. -g -D_BSD_SOURCE
-PREFIX?=	/var/cfengine/modules
+CFLAGS += -std=c99 -Wall -I. -g -D_DEFAULT_SOURCE
+PREFIX ?= /var/cfengine/modules
 
-SRC=	cpuid.c
+SRC = cpuid.c
 
-OBJ=	$(SRC:.c=.o)
-EXE=	$(SRC:.c=)
+OBJ = $(SRC:.c=.o)
+EXE = $(SRC:.c=)
 
-all:	$(EXE)
+.PHONY: all install clean
 
-$(OBJ):
-	${CC} ${CFLAGS} -c $<
+all: $(EXE)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(EXE): $(OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OBJ)
@@ -18,4 +20,4 @@ install: $(EXE)
 	install -m 755 $(EXE) $(PREFIX)
 
 clean:
-	rm $(OBJ) $(EXE)
+	rm -f $(OBJ) $(EXE)
