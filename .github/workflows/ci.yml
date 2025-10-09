@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        compiler: [clang, gcc]
+    
+    runs-on: ${{ matrix.os }}
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install dependencies (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y freebsd-buildutils bmake
+    
+    - name: Install dependencies (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        brew install bsdmake
+    
+    - name: Build with ${{ matrix.compiler }} (Linux)
+      if: runner.os == 'Linux'
+      env:
+        CC: ${{ matrix.compiler }}
+      run: bmake
+    
+    - name: Build with ${{ matrix.compiler }} (macOS)
+      if: runner.os == 'macOS'
+      env:
+        CC: ${{ matrix.compiler }}
+      run: bsdmake

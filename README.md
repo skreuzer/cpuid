@@ -70,4 +70,4 @@ bmake
     ... snip ...
     R: this host supports the avx instruction set
 
-[![Build Status](https://travis-ci.org/skreuzer/cpuid.svg?branch=master)](https://travis-ci.org/skreuzer/cpuid)
+[![CI](https://github.com/skreuzer/cpuid/actions/workflows/ci.yml/badge.svg)](https://github.com/skreuzer/cpuid/actions/workflows/ci.yml)
