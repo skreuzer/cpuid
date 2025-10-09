@@ -4,20 +4,36 @@ CFEngine module for calling CPUID
 
 ## Installation
 
-On FreeBSD, NetBSD and OpenBSD
+### Linux (Ubuntu/Debian)
 
+Ensure you have build-essential installed:
+
+    sudo apt-get install build-essential
     sudo make install
 
-On Mac OS X you will need to install bsdmake from homebrew
+### FreeBSD
 
-    brew install bsdmake
-    sudo bsdmake install
+Install GNU make and build:
 
-On Ubuntu you will need to install the freebsd-buildutils package along with
-bmake
+    sudo pkg install gmake
+    gmake
+    sudo gmake install
 
-    sudo apt-get install freebsd-buildutils bmake
-    sudo bmake install
+### NetBSD
+
+Install GNU make and build:
+
+    sudo pkgin install gmake
+    gmake
+    sudo gmake install
+
+### OpenBSD
+
+Install GNU make and build:
+
+    sudo pkg_add gmake
+    gmake
+    sudo gmake install
 
 ## Example Usage
 
