@@ -11,18 +11,31 @@ jobs:
     strategy:
       matrix:
         compiler: [clang, gcc]
-    
+
     runs-on: ubuntu-latest
-    
+
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Install dependencies
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential
-    
+
+    - name: Display CPU information
+      run: |
+        echo "=== CPU Information ==="
+        lscpu | grep -E "Vendor ID|Model name|Architecture"
+        echo ""
+        echo "=== Detailed CPU Info ==="
+        cat /proc/cpuinfo | grep -E "vendor_id|model name|cpu family" | head -3
+
     - name: Build with ${{ matrix.compiler }}
       env:
         CC: ${{ matrix.compiler }}
       run: make
+
+    - name: Run cpuid binary
+      run: |
+        echo "=== Running cpuid binary ==="
+        ./cpuid
