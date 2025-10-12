@@ -269,6 +269,80 @@ int main(int argc, char *argv[]) {
         { NULL,           0,    0 }
     };
 
+    // AMD extended features (CPUID leaf 0x80000001)
+    static const cpufeat_t cpu_features_amd_ext[] = {
+        // EDX features (CPUID.80000001H:EDX) - AMD-specific and extended
+        { "syscall",      EDX, 11 },  // SYSCALL/SYSRET instructions
+        { "mp",           EDX, 19 },  // Multiprocessor capable
+        { "nx",           EDX, 20 },  // Execute disable bit
+        { "mmxext",       EDX, 22 },  // AMD MMX extensions
+        { "fxsr-opt",     EDX, 25 },  // FXSAVE/FXRSTOR optimizations
+        { "pdpe1gb",      EDX, 26 },  // 1GB pages
+        { "rdtscp",       EDX, 27 },  // RDTSCP instruction
+        { "lm",           EDX, 29 },  // Long mode (x86-64/EM64T)
+        { "3dnowext",     EDX, 30 },  // AMD 3DNow! extensions
+        { "3dnow",        EDX, 31 },  // AMD 3DNow!
+        // ECX features (CPUID.80000001H:ECX) - AMD-specific
+        { "lahf-lm",      ECX,  0 },  // LAHF/SAHF in long mode
+        { "cmp-legacy",   ECX,  1 },  // Core multi-processing legacy mode
+        { "svm",          ECX,  2 },  // Secure Virtual Machine (AMD-V)
+        { "extapic",      ECX,  3 },  // Extended APIC space
+        { "cr8-legacy",   ECX,  4 },  // CR8 in 32-bit mode
+        { "abm",          ECX,  5 },  // Advanced bit manipulation (LZCNT)
+        { "sse4a",        ECX,  6 },  // SSE4a
+        { "misalignsse",  ECX,  7 },  // Misaligned SSE mode
+        { "3dnowprefetch", ECX, 8 },  // PREFETCH/PREFETCHW instructions
+        { "osvw",         ECX,  9 },  // OS visible workaround
+        { "ibs",          ECX, 10 },  // Instruction based sampling
+        { "xop",          ECX, 11 },  // XOP instruction set
+        { "skinit",       ECX, 12 },  // SKINIT/STGI instructions
+        { "wdt",          ECX, 13 },  // Watchdog timer
+        { "lwp",          ECX, 15 },  // Light weight profiling
+        { "fma4",         ECX, 16 },  // 4-operand FMA instructions
+        { "tce",          ECX, 17 },  // Translation cache extension
+        { "nodeid-msr",   ECX, 19 },  // NodeID MSR
+        { "tbm",          ECX, 21 },  // Trailing bit manipulation
+        { "topoext",      ECX, 22 },  // Topology extensions
+        { "perfctr-core", ECX, 23 },  // Core performance counter extensions
+        { "perfctr-nb",   ECX, 24 },  // NB performance counter extensions
+        { "dbx",          ECX, 26 },  // Data breakpoint extensions
+        { "perftsc",      ECX, 27 },  // Performance TSC
+        { "pcx-l2i",      ECX, 28 },  // L2I perf counter extensions
+        { "monitorx",     ECX, 29 },  // MONITORX/MWAITX instructions
+        { "addr-mask-ext", ECX, 30 }, // Address mask extension
+        { NULL,           0,    0 }
+    };
+
+    // AMD extended features (CPUID leaf 0x80000008, EBX)
+    static const cpufeat_t cpu_features_amd_ext2[] = {
+        // EBX features (CPUID.80000008H:EBX)
+        { "clzero",       EBX,  0 },  // CLZERO instruction
+        { "irperf",       EBX,  1 },  // Instructions retired counter
+        { "xsaveerptr",   EBX,  2 },  // XSAVE/XRSTOR error pointers
+        { "invlpgb",      EBX,  3 },  // INVLPGB/TLBSYNC instructions
+        { "rdpru",        EBX,  4 },  // RDPRU instruction
+        { "mba",          EBX,  6 },  // Memory bandwidth allocation
+        { "wbnoinvd",     EBX,  9 },  // WBNOINVD instruction
+        { "ibpb",         EBX, 12 },  // Indirect branch prediction barrier
+        { "ibrs",         EBX, 14 },  // Indirect branch restricted speculation
+        { "stibp",        EBX, 15 },  // Single thread indirect branch predictor
+        { "ibrs-always-on", EBX, 16 }, // IBRS always enabled
+        { "stibp-always-on", EBX, 17 }, // STIBP always enabled
+        { "ibrs-pref",    EBX, 18 },  // IBRS preferred
+        { "ibrs-same-mode", EBX, 19 }, // IBRS same mode protection
+        { "efer-lmsle-unsup", EBX, 20 }, // EFER.LMSLE unsupported
+        { "invlpgb-nested", EBX, 21 }, // INVLPGB nested page support
+        { "ppin",         EBX, 23 },  // Protected processor inventory number
+        { "ssbd",         EBX, 24 },  // Speculative store bypass disable
+        { "ssbd-virt-spec-ctrl", EBX, 25 }, // VIRT_SPEC_CTRL MSR
+        { "ssbd-not-required", EBX, 26 }, // SSBD not required
+        { "cppc",         EBX, 27 },  // Collaborative processor performance control
+        { "psfd",         EBX, 28 },  // Predictive store forward disable
+        { "btc-no",       EBX, 29 },  // Not vulnerable to BTC
+        { "ibpb-ret",     EBX, 30 },  // IBPB clears return address predictor
+        { NULL,           0,    0 }
+    };
+
     // Get processor info and feature bits (CPUID leaf 1)
     do_cpuid(1, regs);
     uint32_t regs_leaf1[4];
@@ -308,6 +382,25 @@ int main(int argc, char *argv[]) {
         );
     }
 
+    // Get AMD extended features (CPUID leaf 0x80000001) if supported
+    uint32_t regs_amd_ext[4] = {0};
+    uint32_t max_ext_leaf = 0;
+    if (cpu.type == VENDOR_AMD) {
+        // First check maximum extended leaf
+        do_cpuid(0x80000000, regs);
+        max_ext_leaf = regs[EAX];
+        
+        if (max_ext_leaf >= 0x80000001) {
+            do_cpuid(0x80000001, regs_amd_ext);
+        }
+    }
+
+    // Get AMD extended features 2 (CPUID leaf 0x80000008) if supported
+    uint32_t regs_amd_ext2[4] = {0};
+    if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000008) {
+        do_cpuid(0x80000008, regs_amd_ext2);
+    }
+
     // Print CPU features from leaf 1
     bool first = true;
     printf("@features= {");
@@ -318,7 +411,7 @@ int main(int argc, char *argv[]) {
         }
     }
     
-    // Print CPU features from leaf 7 (if supported)
+    // Print CPU features from leaf 7 (if supported, Intel)
     if (cpu.maxindex >= 7) {
         for (const cpufeat_t *p = cpu_features_leaf7; p->name != NULL; ++p) {
             if ((regs_leaf7[p->reg] & (1U << p->bit)) != 0) {
@@ -327,6 +420,27 @@ int main(int argc, char *argv[]) {
             }
         }
     }
+
+    // Print AMD extended features (CPUID 0x80000001)
+    if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000001) {
+        for (const cpufeat_t *p = cpu_features_amd_ext; p->name != NULL; ++p) {
+            if ((regs_amd_ext[p->reg] & (1U << p->bit)) != 0) {
+                printf("%s'%s'", first ? " " : ", ", p->name);
+                first = false;
+            }
+        }
+    }
+
+    // Print AMD extended features 2 (CPUID 0x80000008)
+    if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000008) {
+        for (const cpufeat_t *p = cpu_features_amd_ext2; p->name != NULL; ++p) {
+            if ((regs_amd_ext2[p->reg] & (1U << p->bit)) != 0) {
+                printf("%s'%s'", first ? " " : ", ", p->name);
+                first = false;
+            }
+        }
+    }
+
     printf(" }\n");
 
     // Print CPU information
