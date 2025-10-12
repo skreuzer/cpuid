@@ -52,11 +52,10 @@ echo ""
 CPUID_VENDOR=$(echo "$CPUID_OUTPUT" | grep "=vendor=" | cut -d'=' -f3)
 
 # Extract CPU family, model, stepping from cpuid output
+# Note: cpuid binary now outputs display family/model (already calculated)
 CPUID_FAMILY=$(echo "$CPUID_OUTPUT" | grep "=family=" | cut -d'=' -f3)
 CPUID_MODEL=$(echo "$CPUID_OUTPUT" | grep "=model=" | cut -d'=' -f3)
 CPUID_STEPPING=$(echo "$CPUID_OUTPUT" | grep "=stepping=" | cut -d'=' -f3)
-CPUID_EXTFAMILY=$(echo "$CPUID_OUTPUT" | grep "=extfamily=" | cut -d'=' -f3)
-CPUID_EXTMODEL=$(echo "$CPUID_OUTPUT" | grep "=extmodel=" | cut -d'=' -f3)
 
 echo "=========================================="
 echo "System Information Comparison"
@@ -84,8 +83,6 @@ if [ -f /proc/cpuinfo ]; then
     echo "  Family: $CPUID_FAMILY"
     echo "  Model: $CPUID_MODEL"
     echo "  Stepping: $CPUID_STEPPING"
-    echo "  Extended Family: $CPUID_EXTFAMILY"
-    echo "  Extended Model: $CPUID_EXTMODEL"
     echo ""
 else
     echo -e "${YELLOW}WARNING: /proc/cpuinfo not available${NC}"
@@ -146,25 +143,19 @@ fi
 
 # Test 3: CPU Family validation
 if [ -n "$SYSTEM_FAMILY" ] && [ -n "$CPUID_FAMILY" ]; then
-    # Calculate display family (family + extfamily for AMD/Intel)
-    DISPLAY_FAMILY=$((CPUID_FAMILY + CPUID_EXTFAMILY))
-    
-    if [ "$DISPLAY_FAMILY" = "$SYSTEM_FAMILY" ]; then
-        print_result "CPU Family match" "PASS" "cpuid=$DISPLAY_FAMILY, system=$SYSTEM_FAMILY"
+    if [ "$CPUID_FAMILY" = "$SYSTEM_FAMILY" ]; then
+        print_result "CPU Family match" "PASS" "cpuid=$CPUID_FAMILY, system=$SYSTEM_FAMILY"
     else
-        print_result "CPU Family match" "FAIL" "cpuid=$DISPLAY_FAMILY (base=$CPUID_FAMILY + ext=$CPUID_EXTFAMILY), system=$SYSTEM_FAMILY"
+        print_result "CPU Family match" "FAIL" "cpuid=$CPUID_FAMILY, system=$SYSTEM_FAMILY"
     fi
 fi
 
 # Test 4: CPU Model validation
 if [ -n "$SYSTEM_MODEL" ] && [ -n "$CPUID_MODEL" ]; then
-    # Calculate display model (model + (extmodel << 4))
-    DISPLAY_MODEL=$((CPUID_MODEL + (CPUID_EXTMODEL << 4)))
-    
-    if [ "$DISPLAY_MODEL" = "$SYSTEM_MODEL" ]; then
-        print_result "CPU Model match" "PASS" "cpuid=$DISPLAY_MODEL, system=$SYSTEM_MODEL"
+    if [ "$CPUID_MODEL" = "$SYSTEM_MODEL" ]; then
+        print_result "CPU Model match" "PASS" "cpuid=$CPUID_MODEL, system=$SYSTEM_MODEL"
     else
-        print_result "CPU Model match" "FAIL" "cpuid=$DISPLAY_MODEL (base=$CPUID_MODEL + ext=$CPUID_EXTMODEL), system=$SYSTEM_MODEL"
+        print_result "CPU Model match" "FAIL" "cpuid=$CPUID_MODEL, system=$SYSTEM_MODEL"
     fi
 fi
 
