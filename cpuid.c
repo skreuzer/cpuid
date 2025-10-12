@@ -1,68 +1,120 @@
 #include <stdio.h>
-#include <sys/types.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
 
+// Register indices for CPUID output
 #define EAX 0
 #define EBX 1
 #define ECX 2
 #define EDX 3
 
-#define INTEL 1
-#define AMD   2
+// CPU vendor types
+#define VENDOR_UNKNOWN 0
+#define VENDOR_INTEL   1
+#define VENDOR_AMD     2
 
-static __inline void
-do_cpuid(u_int ax, u_int *p) {
-    __asm __volatile("mov %%ebx, %%esi\n\t"
+// Vendor ID magic numbers (12-byte strings split across EBX, EDX, ECX)
+#define INTEL_EBX 0x756e6547  // "Genu"
+#define INTEL_EDX 0x49656e69  // "ineI"
+#define INTEL_ECX 0x6c65746e  // "ntel"
+
+#define AMD_EBX 0x68747541    // "Auth"
+#define AMD_EDX 0x69746e65    // "enti"
+#define AMD_ECX 0x444d4163    // "cAMD"
+
+// CPU information structure
+typedef struct {
+    const char *vendor;
+    int type;
+    uint32_t maxindex;
+    uint32_t model;
+    uint32_t family;
+    uint32_t signature;
+    uint32_t stepping;
+    uint32_t brand;
+    uint32_t extmodel;
+    uint32_t extfamily;
+} cpu_t;
+
+// CPU feature definition
+typedef struct {
+    const char *name;
+    uint32_t reg;
+    uint32_t bit;
+} cpufeat_t;
+
+/**
+ * Execute CPUID instruction with given leaf value
+ * 
+ * @param ax    CPUID leaf (EAX input)
+ * @param p     Output array for EAX, EBX, ECX, EDX registers
+ * 
+ * Note: EBX is preserved via ESI to maintain PIC compatibility
+ */
+static inline void do_cpuid(uint32_t ax, uint32_t *p) {
+    __asm__ __volatile__(
+        "mov %%ebx, %%esi\n\t"
         "cpuid\n\t"
         "xchg %%esi, %%ebx"
-        : "=a" (p[0]), // eax
-          "=S" (p[1]), // ebx
-          "=c" (p[2]), // ecx
-          "=d" (p[3])  // edx
+        : "=a" (p[EAX]),  // EAX
+          "=S" (p[EBX]),  // EBX (via ESI)
+          "=c" (p[ECX]),  // ECX
+          "=d" (p[EDX])   // EDX
         : "a" (ax)
     );
 }
 
-int
-main(int argc, char *argv[]) {
-    u_int regs[4];
-    typedef struct {
-        char *vendor;
-        int type;
-        u_int maxindex;
-        u_int model;
-        u_int family;
-        u_int signature;
-        u_int stepping;
-        u_int brand;
-        u_int extmodel;
-        u_int extfamily;
-    } cpu_t;
-    typedef struct { const char *name; u_int reg; u_int bit; } cpufeat_t;
-    cpu_t cpu = { "unknown", 0 } ;
+int main(int argc, char *argv[]) {
+    (void)argc;  // Unused parameter
+    (void)argv;  // Unused parameter
+    
+    uint32_t regs[4];
+    
+    // Initialize CPU structure with all fields
+    cpu_t cpu = {
+        .vendor = "cpu_unknown",
+        .type = VENDOR_UNKNOWN,
+        .maxindex = 0,
+        .model = 0,
+        .family = 0,
+        .signature = 0,
+        .stepping = 0,
+        .brand = 0,
+        .extmodel = 0,
+        .extfamily = 0
+    };
 
+    // Get vendor string (CPUID leaf 0)
     do_cpuid(0, regs);
+    cpu.maxindex = regs[EAX];
 
-    if (regs[1] == 0x756e6547 && regs[2] == 0x6c65746e &&
-        regs[3] == 0x49656e69) {
+    // Detect Intel CPU
+    if (regs[EBX] == INTEL_EBX && 
+        regs[EDX] == INTEL_EDX && 
+        regs[ECX] == INTEL_ECX) {
         cpu.vendor = "intel";
-        cpu.type = INTEL;
+        cpu.type = VENDOR_INTEL;
     }
 
-    if (regs[1] == 0x68747541 && regs[2] == 0x444d4163 &&
-        regs[3] == 0x69746e65) {
+    // Detect AMD CPU
+    if (regs[EBX] == AMD_EBX && 
+        regs[EDX] == AMD_EDX && 
+        regs[ECX] == AMD_ECX) {
         cpu.vendor = "amd";
-        cpu.type = AMD;
+        cpu.type = VENDOR_AMD;
     }
 
-    if(cpu.type > 0) {
-        printf("+%s\n=vendor=%s\n", cpu.vendor, cpu.vendor);
+    printf("+%s\n=vendor=%s\n", cpu.vendor, cpu.vendor);
+
+    // Exit if CPU vendor is unknown
+    if (cpu.type == VENDOR_UNKNOWN) {
+        return 1;
     }
 
-    if(cpu.type == 0) {
-        return(0);
-    }
-
-    cpufeat_t cpu_features[] = {
+    // CPU feature flags (CPUID leaf 1, ECX and EDX)
+    static const cpufeat_t cpu_features[] = {
+        // EDX features
         { "fpu",          EDX,  0 },
         { "vme",          EDX,  1 },
         { "de",           EDX,  2 },
@@ -93,6 +145,7 @@ main(int argc, char *argv[]) {
         { "tm",           EDX, 29 },
         { "ia64",         EDX, 30 },
         { "pbe",          EDX, 31 },
+        // ECX features
         { "sse3",         ECX,  0 },
         { "pclmulqdq",    ECX,  1 },
         { "dtes64",       ECX,  2 },
@@ -123,36 +176,46 @@ main(int argc, char *argv[]) {
         { "f16c",         ECX, 29 },
         { "rdrnd",        ECX, 30 },
         { "hypervisor",   ECX, 31 },
-        {  NULL,          0,    0 }
+        { NULL,           0,    0 }
     };
 
+    // Get processor info and feature bits (CPUID leaf 1)
     do_cpuid(1, regs);
 
-    cpu.signature =       regs[0];
-    cpu.stepping  = 0xf & regs[0];
-    cpu.model     = 0xf & regs[0] >> 4;
-    cpu.family    = 0xf & regs[0] >> 8;
-    cpu.brand     = 0xf & regs[0] >> 12;
-    cpu.extmodel  = 0xf & regs[0] >> 16;
-    cpu.extfamily = 0xf & regs[0] >> 20;
+    // Extract CPU signature fields (CPUID leaf 1, EAX register)
+    // Bits 3:0   - Stepping ID
+    // Bits 7:4   - Model
+    // Bits 11:8  - Family ID
+    // Bits 13:12 - Processor Type
+    // Bits 19:16 - Extended Model ID
+    // Bits 27:20 - Extended Family ID
+    cpu.signature = regs[EAX];
+    cpu.stepping  = (regs[EAX] >> 0)  & 0xf;   // 4 bits
+    cpu.model     = (regs[EAX] >> 4)  & 0xf;   // 4 bits
+    cpu.family    = (regs[EAX] >> 8)  & 0xf;   // 4 bits
+    cpu.brand     = (regs[EAX] >> 12) & 0x3;   // 2 bits (Processor Type)
+    cpu.extmodel  = (regs[EAX] >> 16) & 0xf;   // 4 bits
+    cpu.extfamily = (regs[EAX] >> 20) & 0xff;  // 8 bits
 
-    int comma = 0;
+    // Print CPU features
+    bool first = true;
     printf("@features= {");
-    for (cpufeat_t *p = cpu_features; p->name != NULL; ++p) {
-        if((regs[p->reg] & (1 << p->bit)) != 0) {
-            printf("%s'%s'", comma ? ", " : " ", p->name);
+    for (const cpufeat_t *p = cpu_features; p->name != NULL; ++p) {
+        if ((regs[p->reg] & (1U << p->bit)) != 0) {
+            printf("%s'%s'", first ? " " : ", ", p->name);
+            first = false;
         }
-        comma = 1;
     }
     printf(" }\n");
 
-    printf("=%s=%i\n", "signature", cpu.signature);
-    printf("=%s=%i\n", "stepping", cpu.stepping);
-    printf("=%s=%i\n", "model", cpu.model);
-    printf("=%s=%i\n", "family", cpu.family);
-    printf("=%s=%i\n", "brand", cpu.brand);
-    printf("=%s=%i\n", "extmodel", cpu.extmodel);
-    printf("=%s=%i\n", "extfamily", cpu.extfamily);
+    // Print CPU information
+    printf("=%s=%u\n", "signature", cpu.signature);
+    printf("=%s=%u\n", "stepping", cpu.stepping);
+    printf("=%s=%u\n", "model", cpu.model);
+    printf("=%s=%u\n", "family", cpu.family);
+    printf("=%s=%u\n", "brand", cpu.brand);
+    printf("=%s=%u\n", "extmodel", cpu.extmodel);
+    printf("=%s=%u\n", "extfamily", cpu.extfamily);
 
-    return(0);
+    return 0;
 }

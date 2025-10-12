@@ -1,4 +1,4 @@
-CFLAGS += -std=c99 -Wall -I. -g -D_DEFAULT_SOURCE
+CFLAGS += -std=c11 -Wall -Wextra -I. -g -D_DEFAULT_SOURCE
 PREFIX ?= /var/cfengine/modules
 
 SRC = cpuid.c
