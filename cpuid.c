@@ -9,6 +9,20 @@
 #define ECX 2
 #define EDX 3
 
+// CPU signature bit masks and shifts
+#define STEPPING_MASK   0xf
+#define STEPPING_SHIFT  0
+#define MODEL_MASK      0xf
+#define MODEL_SHIFT     4
+#define FAMILY_MASK     0xf
+#define FAMILY_SHIFT    8
+#define BRAND_MASK      0x3
+#define BRAND_SHIFT     12
+#define EXTMODEL_MASK   0xf
+#define EXTMODEL_SHIFT  16
+#define EXTFAMILY_MASK  0xff
+#define EXTFAMILY_SHIFT 20
+
 // CPU vendor types
 #define VENDOR_UNKNOWN 0
 #define VENDOR_INTEL   1
@@ -46,10 +60,10 @@ typedef struct {
 
 /**
  * Execute CPUID instruction with given leaf value
- * 
+ *
  * @param ax    CPUID leaf (EAX input)
  * @param p     Output array for EAX, EBX, ECX, EDX registers
- * 
+ *
  * Note: EBX is preserved via ESI to maintain PIC compatibility
  */
 static inline void do_cpuid(uint32_t ax, uint32_t *p) {
@@ -63,6 +77,44 @@ static inline void do_cpuid(uint32_t ax, uint32_t *p) {
           "=d" (p[EDX])   // EDX
         : "a" (ax)
     );
+}
+
+/**
+ * Execute CPUID instruction with given leaf and subleaf values
+ *
+ * @param ax    CPUID leaf (EAX input)
+ * @param cx    CPUID subleaf (ECX input)
+ * @param p     Output array for EAX, EBX, ECX, EDX registers
+ *
+ * Note: EBX is preserved via ESI to maintain PIC compatibility
+ */
+static inline void do_cpuid_ex(uint32_t ax, uint32_t cx, uint32_t *p) {
+    __asm__ __volatile__(
+        "mov %%ebx, %%esi\n\t"
+        "cpuid\n\t"
+        "xchg %%esi, %%ebx"
+        : "=a" (p[EAX]),  // EAX
+          "=S" (p[EBX]),  // EBX (via ESI)
+          "=c" (p[ECX]),  // ECX
+          "=d" (p[EDX])   // EDX
+        : "a" (ax), "c" (cx)
+    );
+}
+
+/**
+ * Print CPU features from a feature array
+ *
+ * @param features  Array of CPU feature definitions (NULL-terminated)
+ * @param regs      Register values to check against
+ * @param first     Pointer to first-item flag (modified by function)
+ */
+static void print_features(const cpufeat_t *features, const uint32_t *regs, bool *first) {
+    for (const cpufeat_t *p = features; p->name != NULL; ++p) {
+        if ((regs[p->reg] & (1U << p->bit)) != 0) {
+            printf("%s'%s'", *first ? " " : ", ", p->name);
+            *first = false;
+        }
+    }
 }
 
 int main(int argc, char *argv[]) {
@@ -393,42 +445,21 @@ int main(int argc, char *argv[]) {
 
     // Get processor info and feature bits (CPUID leaf 1)
     do_cpuid(1, regs);
-    uint32_t regs_leaf1[4];
-    regs_leaf1[EAX] = regs[EAX];
-    regs_leaf1[EBX] = regs[EBX];
-    regs_leaf1[ECX] = regs[ECX];
-    regs_leaf1[EDX] = regs[EDX];
 
     // Extract CPU signature fields (CPUID leaf 1, EAX register)
-    // Bits 3:0   - Stepping ID
-    // Bits 7:4   - Model
-    // Bits 11:8  - Family ID
-    // Bits 13:12 - Processor Type
-    // Bits 19:16 - Extended Model ID
-    // Bits 27:20 - Extended Family ID
     cpu.signature = regs[EAX];
-    cpu.stepping  = (regs[EAX] >> 0)  & 0xf;   // 4 bits
-    cpu.model     = (regs[EAX] >> 4)  & 0xf;   // 4 bits
-    cpu.family    = (regs[EAX] >> 8)  & 0xf;   // 4 bits
-    cpu.brand     = (regs[EAX] >> 12) & 0x3;   // 2 bits (Processor Type)
-    cpu.extmodel  = (regs[EAX] >> 16) & 0xf;   // 4 bits
-    cpu.extfamily = (regs[EAX] >> 20) & 0xff;  // 8 bits
+    cpu.stepping  = (regs[EAX] >> STEPPING_SHIFT)  & STEPPING_MASK;
+    cpu.model     = (regs[EAX] >> MODEL_SHIFT)     & MODEL_MASK;
+    cpu.family    = (regs[EAX] >> FAMILY_SHIFT)    & FAMILY_MASK;
+    cpu.brand     = (regs[EAX] >> BRAND_SHIFT)     & BRAND_MASK;
+    cpu.extmodel  = (regs[EAX] >> EXTMODEL_SHIFT)  & EXTMODEL_MASK;
+    cpu.extfamily = (regs[EAX] >> EXTFAMILY_SHIFT) & EXTFAMILY_MASK;
 
     // Get extended features (CPUID leaf 7, subleaf 0) if supported
     uint32_t regs_leaf7[4] = {0};
     uint32_t max_subleaf = 0;
     if (cpu.maxindex >= 7) {
-        // For leaf 7, ECX must be set to 0 (subleaf)
-        __asm__ __volatile__(
-            "mov %%ebx, %%esi\n\t"
-            "cpuid\n\t"
-            "xchg %%esi, %%ebx"
-            : "=a" (regs_leaf7[EAX]),
-              "=S" (regs_leaf7[EBX]),
-              "=c" (regs_leaf7[ECX]),
-              "=d" (regs_leaf7[EDX])
-            : "a" (7), "c" (0)
-        );
+        do_cpuid_ex(7, 0, regs_leaf7);
         // EAX contains the maximum subleaf number
         max_subleaf = regs_leaf7[EAX];
     }
@@ -436,31 +467,13 @@ int main(int argc, char *argv[]) {
     // Get extended features (CPUID leaf 7, subleaf 1) if supported
     uint32_t regs_leaf7_sub1[4] = {0};
     if (cpu.maxindex >= 7 && max_subleaf >= 1) {
-        __asm__ __volatile__(
-            "mov %%ebx, %%esi\n\t"
-            "cpuid\n\t"
-            "xchg %%esi, %%ebx"
-            : "=a" (regs_leaf7_sub1[EAX]),
-              "=S" (regs_leaf7_sub1[EBX]),
-              "=c" (regs_leaf7_sub1[ECX]),
-              "=d" (regs_leaf7_sub1[EDX])
-            : "a" (7), "c" (1)
-        );
+        do_cpuid_ex(7, 1, regs_leaf7_sub1);
     }
 
     // Get extended features (CPUID leaf 7, subleaf 2) if supported
     uint32_t regs_leaf7_sub2[4] = {0};
     if (cpu.maxindex >= 7 && max_subleaf >= 2) {
-        __asm__ __volatile__(
-            "mov %%ebx, %%esi\n\t"
-            "cpuid\n\t"
-            "xchg %%esi, %%ebx"
-            : "=a" (regs_leaf7_sub2[EAX]),
-              "=S" (regs_leaf7_sub2[EBX]),
-              "=c" (regs_leaf7_sub2[ECX]),
-              "=d" (regs_leaf7_sub2[EDX])
-            : "a" (7), "c" (2)
-        );
+        do_cpuid_ex(7, 2, regs_leaf7_sub2);
     }
 
     // Get AMD extended features (CPUID leaf 0x80000001) if supported
@@ -482,64 +495,36 @@ int main(int argc, char *argv[]) {
         do_cpuid(0x80000008, regs_amd_ext2);
     }
 
-    // Print CPU features from leaf 1
+    // Print CPU features using helper function
     bool first = true;
     printf("@features= {");
-    for (const cpufeat_t *p = cpu_features_leaf1; p->name != NULL; ++p) {
-        if ((regs_leaf1[p->reg] & (1U << p->bit)) != 0) {
-            printf("%s'%s'", first ? " " : ", ", p->name);
-            first = false;
-        }
-    }
+    
+    // Print CPU features from leaf 1
+    print_features(cpu_features_leaf1, regs, &first);
     
     // Print CPU features from leaf 7, subleaf 0 (if supported)
     if (cpu.maxindex >= 7) {
-        for (const cpufeat_t *p = cpu_features_leaf7; p->name != NULL; ++p) {
-            if ((regs_leaf7[p->reg] & (1U << p->bit)) != 0) {
-                printf("%s'%s'", first ? " " : ", ", p->name);
-                first = false;
-            }
-        }
+        print_features(cpu_features_leaf7, regs_leaf7, &first);
     }
 
     // Print CPU features from leaf 7, subleaf 1 (if supported)
     if (cpu.maxindex >= 7 && max_subleaf >= 1) {
-        for (const cpufeat_t *p = cpu_features_leaf7_sub1; p->name != NULL; ++p) {
-            if ((regs_leaf7_sub1[p->reg] & (1U << p->bit)) != 0) {
-                printf("%s'%s'", first ? " " : ", ", p->name);
-                first = false;
-            }
-        }
+        print_features(cpu_features_leaf7_sub1, regs_leaf7_sub1, &first);
     }
 
     // Print CPU features from leaf 7, subleaf 2 (if supported)
     if (cpu.maxindex >= 7 && max_subleaf >= 2) {
-        for (const cpufeat_t *p = cpu_features_leaf7_sub2; p->name != NULL; ++p) {
-            if ((regs_leaf7_sub2[p->reg] & (1U << p->bit)) != 0) {
-                printf("%s'%s'", first ? " " : ", ", p->name);
-                first = false;
-            }
-        }
+        print_features(cpu_features_leaf7_sub2, regs_leaf7_sub2, &first);
     }
 
     // Print AMD extended features (CPUID 0x80000001)
     if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000001) {
-        for (const cpufeat_t *p = cpu_features_amd_ext; p->name != NULL; ++p) {
-            if ((regs_amd_ext[p->reg] & (1U << p->bit)) != 0) {
-                printf("%s'%s'", first ? " " : ", ", p->name);
-                first = false;
-            }
-        }
+        print_features(cpu_features_amd_ext, regs_amd_ext, &first);
     }
 
     // Print AMD extended features 2 (CPUID 0x80000008)
     if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000008) {
-        for (const cpufeat_t *p = cpu_features_amd_ext2; p->name != NULL; ++p) {
-            if ((regs_amd_ext2[p->reg] & (1U << p->bit)) != 0) {
-                printf("%s'%s'", first ? " " : ", ", p->name);
-                first = false;
-            }
-        }
+        print_features(cpu_features_amd_ext2, regs_amd_ext2, &first);
     }
 
     printf(" }\n");
