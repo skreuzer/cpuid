@@ -113,74 +113,169 @@ int main(int argc, char *argv[]) {
     }
 
     // CPU feature flags (CPUID leaf 1, ECX and EDX)
-    static const cpufeat_t cpu_features[] = {
-        // EDX features
-        { "fpu",          EDX,  0 },
-        { "vme",          EDX,  1 },
-        { "de",           EDX,  2 },
-        { "pse",          EDX,  3 },
-        { "tsc",          EDX,  4 },
-        { "msr",          EDX,  5 },
-        { "pae",          EDX,  6 },
-        { "mce",          EDX,  7 },
-        { "cx8",          EDX,  8 },
-        { "apic",         EDX,  9 },
-        { "sep",          EDX, 11 },
-        { "mtrr",         EDX, 12 },
-        { "pge",          EDX, 13 },
-        { "mca",          EDX, 14 },
-        { "cmov",         EDX, 15 },
-        { "pat",          EDX, 16 },
-        { "pse-36",       EDX, 17 },
-        { "psn",          EDX, 18 },
-        { "clfsh",        EDX, 19 },
-        { "ds",           EDX, 21 },
-        { "acpi",         EDX, 22 },
-        { "mmx",          EDX, 23 },
-        { "fxsr",         EDX, 24 },
-        { "sse",          EDX, 25 },
-        { "sse2",         EDX, 26 },
-        { "ss",           EDX, 27 },
-        { "htt",          EDX, 28 },
-        { "tm",           EDX, 29 },
-        { "ia64",         EDX, 30 },
-        { "pbe",          EDX, 31 },
-        // ECX features
-        { "sse3",         ECX,  0 },
-        { "pclmulqdq",    ECX,  1 },
-        { "dtes64",       ECX,  2 },
-        { "monitor",      ECX,  3 },
-        { "ds-cpl",       ECX,  4 },
-        { "vmx",          ECX,  5 },
-        { "smx",          ECX,  6 },
-        { "est",          ECX,  7 },
-        { "tm2",          ECX,  8 },
-        { "ssse3",        ECX,  9 },
-        { "cnxt-id",      ECX, 10 },
-        { "fma",          ECX, 12 },
-        { "cx16",         ECX, 13 },
-        { "xtpr",         ECX, 14 },
-        { "pdcm",         ECX, 15 },
-        { "pcid",         ECX, 17 },
-        { "dca",          ECX, 18 },
-        { "sse41",        ECX, 19 },
-        { "sse42",        ECX, 20 },
-        { "x2apic",       ECX, 21 },
-        { "movbe",        ECX, 22 },
-        { "popcnt",       ECX, 23 },
-        { "tsc-deadline", ECX, 24 },
-        { "aes",          ECX, 25 },
-        { "xsave",        ECX, 26 },
-        { "osxsave",      ECX, 27 },
-        { "avx",          ECX, 28 },
-        { "f16c",         ECX, 29 },
-        { "rdrnd",        ECX, 30 },
-        { "hypervisor",   ECX, 31 },
+    static const cpufeat_t cpu_features_leaf1[] = {
+        // EDX features (CPUID.01H:EDX)
+        { "fpu",          EDX,  0 },  // x87 FPU on chip
+        { "vme",          EDX,  1 },  // Virtual 8086 mode enhancements
+        { "de",           EDX,  2 },  // Debugging extensions
+        { "pse",          EDX,  3 },  // Page size extension
+        { "tsc",          EDX,  4 },  // Time stamp counter
+        { "msr",          EDX,  5 },  // Model specific registers
+        { "pae",          EDX,  6 },  // Physical address extension
+        { "mce",          EDX,  7 },  // Machine check exception
+        { "cx8",          EDX,  8 },  // CMPXCHG8B instruction
+        { "apic",         EDX,  9 },  // APIC on chip
+        { "sep",          EDX, 11 },  // SYSENTER/SYSEXIT instructions
+        { "mtrr",         EDX, 12 },  // Memory type range registers
+        { "pge",          EDX, 13 },  // Page global bit
+        { "mca",          EDX, 14 },  // Machine check architecture
+        { "cmov",         EDX, 15 },  // Conditional move instructions
+        { "pat",          EDX, 16 },  // Page attribute table
+        { "pse-36",       EDX, 17 },  // 36-bit page size extension
+        { "psn",          EDX, 18 },  // Processor serial number
+        { "clfsh",        EDX, 19 },  // CLFLUSH instruction
+        { "ds",           EDX, 21 },  // Debug store
+        { "acpi",         EDX, 22 },  // Thermal monitor and clock control
+        { "mmx",          EDX, 23 },  // MMX technology
+        { "fxsr",         EDX, 24 },  // FXSAVE/FXRSTOR instructions
+        { "sse",          EDX, 25 },  // SSE extensions
+        { "sse2",         EDX, 26 },  // SSE2 extensions
+        { "ss",           EDX, 27 },  // Self snoop
+        { "htt",          EDX, 28 },  // Hyper-threading technology
+        { "tm",           EDX, 29 },  // Thermal monitor
+        { "ia64",         EDX, 30 },  // IA64 processor emulating x86
+        { "pbe",          EDX, 31 },  // Pending break enable
+        // ECX features (CPUID.01H:ECX)
+        { "sse3",         ECX,  0 },  // SSE3 extensions
+        { "pclmulqdq",    ECX,  1 },  // PCLMULQDQ instruction
+        { "dtes64",       ECX,  2 },  // 64-bit DS area
+        { "monitor",      ECX,  3 },  // MONITOR/MWAIT instructions
+        { "ds-cpl",       ECX,  4 },  // CPL qualified debug store
+        { "vmx",          ECX,  5 },  // Virtual machine extensions
+        { "smx",          ECX,  6 },  // Safer mode extensions
+        { "est",          ECX,  7 },  // Enhanced SpeedStep technology
+        { "tm2",          ECX,  8 },  // Thermal monitor 2
+        { "ssse3",        ECX,  9 },  // Supplemental SSE3
+        { "cnxt-id",      ECX, 10 },  // L1 context ID
+        { "sdbg",         ECX, 11 },  // Silicon Debug interface
+        { "fma",          ECX, 12 },  // Fused multiply-add
+        { "cx16",         ECX, 13 },  // CMPXCHG16B instruction
+        { "xtpr",         ECX, 14 },  // xTPR update control
+        { "pdcm",         ECX, 15 },  // Perfmon and debug capability
+        { "pcid",         ECX, 17 },  // Process context identifiers
+        { "dca",          ECX, 18 },  // Direct cache access
+        { "sse41",        ECX, 19 },  // SSE4.1 extensions
+        { "sse42",        ECX, 20 },  // SSE4.2 extensions
+        { "x2apic",       ECX, 21 },  // x2APIC support
+        { "movbe",        ECX, 22 },  // MOVBE instruction
+        { "popcnt",       ECX, 23 },  // POPCNT instruction
+        { "tsc-deadline", ECX, 24 },  // TSC deadline timer
+        { "aes",          ECX, 25 },  // AES instruction set
+        { "xsave",        ECX, 26 },  // XSAVE/XRSTOR/XSETBV/XGETBV
+        { "osxsave",      ECX, 27 },  // XSAVE enabled by OS
+        { "avx",          ECX, 28 },  // Advanced Vector Extensions
+        { "f16c",         ECX, 29 },  // F16C (half-precision) FP support
+        { "rdrnd",        ECX, 30 },  // RDRAND instruction
+        { "hypervisor",   ECX, 31 },  // Running on a hypervisor
+        { NULL,           0,    0 }
+    };
+
+    // Extended features (CPUID leaf 7, subleaf 0)
+    static const cpufeat_t cpu_features_leaf7[] = {
+        // EBX features (CPUID.07H:EBX)
+        { "fsgsbase",     EBX,  0 },  // RDFSBASE/RDGSBASE/WRFSBASE/WRGSBASE
+        { "tsc-adjust",   EBX,  1 },  // IA32_TSC_ADJUST MSR
+        { "sgx",          EBX,  2 },  // Software Guard Extensions
+        { "bmi1",         EBX,  3 },  // Bit manipulation instruction set 1
+        { "hle",          EBX,  4 },  // Hardware Lock Elision
+        { "avx2",         EBX,  5 },  // Advanced Vector Extensions 2
+        { "fdp-excptn",   EBX,  6 },  // FDP_EXCPTN_ONLY
+        { "smep",         EBX,  7 },  // Supervisor Mode Execution Prevention
+        { "bmi2",         EBX,  8 },  // Bit manipulation instruction set 2
+        { "erms",         EBX,  9 },  // Enhanced REP MOVSB/STOSB
+        { "invpcid",      EBX, 10 },  // INVPCID instruction
+        { "rtm",          EBX, 11 },  // Restricted Transactional Memory
+        { "pqm",          EBX, 12 },  // Platform QoS Monitoring
+        { "fpcsds",       EBX, 13 },  // FPU CS and DS deprecated
+        { "mpx",          EBX, 14 },  // Memory Protection Extensions
+        { "pqe",          EBX, 15 },  // Platform QoS Enforcement
+        { "avx512f",      EBX, 16 },  // AVX-512 Foundation
+        { "avx512dq",     EBX, 17 },  // AVX-512 Doubleword and Quadword
+        { "rdseed",       EBX, 18 },  // RDSEED instruction
+        { "adx",          EBX, 19 },  // Multi-precision add-carry instruction
+        { "smap",         EBX, 20 },  // Supervisor Mode Access Prevention
+        { "avx512ifma",   EBX, 21 },  // AVX-512 Integer FMA
+        { "clflushopt",   EBX, 23 },  // CLFLUSHOPT instruction
+        { "clwb",         EBX, 24 },  // CLWB instruction
+        { "intel-pt",     EBX, 25 },  // Intel Processor Trace
+        { "avx512pf",     EBX, 26 },  // AVX-512 Prefetch
+        { "avx512er",     EBX, 27 },  // AVX-512 Exponential and Reciprocal
+        { "avx512cd",     EBX, 28 },  // AVX-512 Conflict Detection
+        { "sha",          EBX, 29 },  // SHA extensions
+        { "avx512bw",     EBX, 30 },  // AVX-512 Byte and Word
+        { "avx512vl",     EBX, 31 },  // AVX-512 Vector Length Extensions
+        // ECX features (CPUID.07H:ECX)
+        { "prefetchwt1",  ECX,  0 },  // PREFETCHWT1 instruction
+        { "avx512vbmi",   ECX,  1 },  // AVX-512 Vector Bit Manipulation
+        { "umip",         ECX,  2 },  // User-mode instruction prevention
+        { "pku",          ECX,  3 },  // Memory Protection Keys for user-mode
+        { "ospke",        ECX,  4 },  // PKU enabled by OS
+        { "waitpkg",      ECX,  5 },  // TPAUSE, UMONITOR, UMWAIT instructions
+        { "avx512vbmi2",  ECX,  6 },  // AVX-512 Vector Bit Manipulation 2
+        { "cet-ss",       ECX,  7 },  // Control flow enforcement (CET) shadow stack
+        { "gfni",         ECX,  8 },  // Galois Field instructions
+        { "vaes",         ECX,  9 },  // Vector AES instruction set
+        { "vpclmulqdq",   ECX, 10 },  // CLMUL instruction set (VEX-256/EVEX)
+        { "avx512vnni",   ECX, 11 },  // AVX-512 Vector Neural Network Instructions
+        { "avx512bitalg", ECX, 12 },  // AVX-512 BITALG instructions
+        { "tme",          ECX, 13 },  // Total Memory Encryption
+        { "avx512vpopcntdq", ECX, 14 }, // AVX-512 Vector Population Count
+        { "la57",         ECX, 16 },  // 5-level paging
+        { "rdpid",        ECX, 22 },  // RDPID instruction and IA32_TSC_AUX
+        { "kl",           ECX, 23 },  // Key Locker
+        { "cldemote",     ECX, 25 },  // Cache line demote
+        { "movdiri",      ECX, 27 },  // MOVDIRI instruction
+        { "movdir64b",    ECX, 28 },  // MOVDIR64B instruction
+        { "enqcmd",       ECX, 29 },  // Enqueue Stores
+        { "sgx-lc",       ECX, 30 },  // SGX Launch Configuration
+        { "pks",          ECX, 31 },  // Protection Keys for supervisor-mode
+        // EDX features (CPUID.07H:EDX)
+        { "sgx-keys",     EDX,  1 },  // SGX Attestation Services
+        { "avx512-4vnniw", EDX, 2 },  // AVX-512 4-register Neural Network Instructions
+        { "avx512-4fmaps", EDX, 3 },  // AVX-512 4-register Multiply Accumulation Single precision
+        { "fsrm",         EDX,  4 },  // Fast Short REP MOV
+        { "uintr",        EDX,  5 },  // User Inter-processor Interrupts
+        { "avx512vp2intersect", EDX, 8 }, // AVX-512 VP2INTERSECT
+        { "srdbs-ctrl",   EDX,  9 },  // Special Register Buffer Data Sampling Mitigations
+        { "mc-clear",     EDX, 10 },  // VERW instruction clears CPU buffers
+        { "rtm-always-abort", EDX, 11 }, // RTM transaction always aborts
+        { "tsx-force-abort", EDX, 13 }, // TSX_FORCE_ABORT MSR
+        { "serialize",    EDX, 14 },  // SERIALIZE instruction
+        { "hybrid",       EDX, 15 },  // Hybrid processor
+        { "tsxldtrk",     EDX, 16 },  // TSX suspend load address tracking
+        { "pconfig",      EDX, 18 },  // Platform configuration
+        { "lbr",          EDX, 19 },  // Architectural Last Branch Records
+        { "cet-ibt",      EDX, 20 },  // Control flow enforcement (CET) indirect branch tracking
+        { "amx-bf16",     EDX, 22 },  // Tile computation on bfloat16 numbers
+        { "avx512fp16",   EDX, 23 },  // AVX-512 FP16 instructions
+        { "amx-tile",     EDX, 24 },  // Tile architecture
+        { "amx-int8",     EDX, 25 },  // Tile computation on 8-bit integers
+        { "spec-ctrl",    EDX, 26 },  // Speculation Control (IBRS + IBPB)
+        { "stibp",        EDX, 27 },  // Single Thread Indirect Branch Predictor
+        { "l1d-flush",    EDX, 28 },  // IA32_FLUSH_CMD MSR
+        { "ia32-arch-cap", EDX, 29 }, // IA32_ARCH_CAPABILITIES MSR
+        { "ia32-core-cap", EDX, 30 }, // IA32_CORE_CAPABILITIES MSR
+        { "ssbd",         EDX, 31 },  // Speculative Store Bypass Disable
         { NULL,           0,    0 }
     };
 
     // Get processor info and feature bits (CPUID leaf 1)
     do_cpuid(1, regs);
+    uint32_t regs_leaf1[4];
+    regs_leaf1[EAX] = regs[EAX];
+    regs_leaf1[EBX] = regs[EBX];
+    regs_leaf1[ECX] = regs[ECX];
+    regs_leaf1[EDX] = regs[EDX];
 
     // Extract CPU signature fields (CPUID leaf 1, EAX register)
     // Bits 3:0   - Stepping ID
@@ -197,13 +292,39 @@ int main(int argc, char *argv[]) {
     cpu.extmodel  = (regs[EAX] >> 16) & 0xf;   // 4 bits
     cpu.extfamily = (regs[EAX] >> 20) & 0xff;  // 8 bits
 
-    // Print CPU features
+    // Get extended features (CPUID leaf 7, subleaf 0) if supported
+    uint32_t regs_leaf7[4] = {0};
+    if (cpu.maxindex >= 7) {
+        // For leaf 7, ECX must be set to 0 (subleaf)
+        __asm__ __volatile__(
+            "mov %%ebx, %%esi\n\t"
+            "cpuid\n\t"
+            "xchg %%esi, %%ebx"
+            : "=a" (regs_leaf7[EAX]),
+              "=S" (regs_leaf7[EBX]),
+              "=c" (regs_leaf7[ECX]),
+              "=d" (regs_leaf7[EDX])
+            : "a" (7), "c" (0)
+        );
+    }
+
+    // Print CPU features from leaf 1
     bool first = true;
     printf("@features= {");
-    for (const cpufeat_t *p = cpu_features; p->name != NULL; ++p) {
-        if ((regs[p->reg] & (1U << p->bit)) != 0) {
+    for (const cpufeat_t *p = cpu_features_leaf1; p->name != NULL; ++p) {
+        if ((regs_leaf1[p->reg] & (1U << p->bit)) != 0) {
             printf("%s'%s'", first ? " " : ", ", p->name);
             first = false;
+        }
+    }
+    
+    // Print CPU features from leaf 7 (if supported)
+    if (cpu.maxindex >= 7) {
+        for (const cpufeat_t *p = cpu_features_leaf7; p->name != NULL; ++p) {
+            if ((regs_leaf7[p->reg] & (1U << p->bit)) != 0) {
+                printf("%s'%s'", first ? " " : ", ", p->name);
+                first = false;
+            }
         }
     }
     printf(" }\n");
