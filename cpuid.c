@@ -269,6 +269,54 @@ int main(int argc, char *argv[]) {
         { NULL,           0,    0 }
     };
 
+    // Extended features (CPUID leaf 7, subleaf 1)
+    static const cpufeat_t cpu_features_leaf7_sub1[] = {
+        // EAX features (CPUID.07H.01H:EAX)
+        { "sha512",       EAX,  0 },  // SHA-512 extensions
+        { "sm3",          EAX,  1 },  // SM3 hash extensions
+        { "sm4",          EAX,  2 },  // SM4 cipher extensions
+        { "rao-int",      EAX,  3 },  // Remote Atomic Operations, Integer
+        { "avx-vnni",     EAX,  4 },  // AVX VNNI instructions
+        { "avx512-bf16",  EAX,  5 },  // AVX-512 BFLOAT16 instructions
+        { "lass",         EAX,  6 },  // Linear Address Space Separation
+        { "cmpccxadd",    EAX,  7 },  // CMPccXADD instructions
+        { "archperfmonext", EAX, 8 }, // Architectural Performance Monitoring Extended
+        { "fzrm",         EAX, 10 },  // Fast Zero-length REP MOVSB
+        { "fsrs",         EAX, 11 },  // Fast Short REP STOSB
+        { "fsrc",         EAX, 12 },  // Fast Short REP CMPSB/SCASB
+        { "fred",         EAX, 17 },  // Flexible Return and Event Delivery
+        { "lkgs",         EAX, 18 },  // LKGS instruction
+        { "wrmsrns",      EAX, 19 },  // WRMSRNS instruction
+        { "amx-fp16",     EAX, 21 },  // AMX FP16 support
+        { "hreset",       EAX, 22 },  // HRESET instruction
+        { "avx-ifma",     EAX, 23 },  // AVX IFMA instructions
+        { "lam",          EAX, 26 },  // Linear Address Masking
+        { "msrlist",      EAX, 27 },  // RDMSRLIST/WRMSRLIST instructions
+        // EBX features (CPUID.07H.01H:EBX)
+        { "ia32-ppin",    EBX,  0 },  // IA32_PPIN and IA32_PPIN_CTL MSRs
+        // EDX features (CPUID.07H.01H:EDX)
+        { "avx-vnni-int8", EDX, 4 },  // AVX VNNI INT8 instructions
+        { "avx-ne-convert", EDX, 5 }, // AVX NE CONVERT instructions
+        { "amx-complex",  EDX,  8 },  // AMX COMPLEX instructions
+        { "avx-vnni-int16", EDX, 10 }, // AVX VNNI INT16 instructions
+        { "prefetchiti",  EDX, 14 },  // PREFETCHIT0/1 instructions
+        { "user-msr",     EDX, 15 },  // User-mode MSR access
+        { "cet-sss",      EDX, 18 },  // CET Supervisor Shadow Stacks
+        { NULL,           0,    0 }
+    };
+
+    // Extended features (CPUID leaf 7, subleaf 2)
+    static const cpufeat_t cpu_features_leaf7_sub2[] = {
+        // EDX features (CPUID.07H.02H:EDX)
+        { "psfd",         EDX,  0 },  // Predictive Store Forward Disable
+        { "ipred-ctrl",   EDX,  1 },  // IPRED_DIS control
+        { "rrsba-ctrl",   EDX,  2 },  // RRSBA behavior control
+        { "ddpd-u",       EDX,  3 },  // Data Dependent Prefetcher Disable
+        { "bhi-ctrl",     EDX,  4 },  // BHI_DIS_S control
+        { "mcdt-no",      EDX,  5 },  // MCDT mitigation not needed
+        { NULL,           0,    0 }
+    };
+
     // AMD extended features (CPUID leaf 0x80000001)
     static const cpufeat_t cpu_features_amd_ext[] = {
         // EDX features (CPUID.80000001H:EDX) - AMD-specific and extended
@@ -368,6 +416,7 @@ int main(int argc, char *argv[]) {
 
     // Get extended features (CPUID leaf 7, subleaf 0) if supported
     uint32_t regs_leaf7[4] = {0};
+    uint32_t max_subleaf = 0;
     if (cpu.maxindex >= 7) {
         // For leaf 7, ECX must be set to 0 (subleaf)
         __asm__ __volatile__(
@@ -379,6 +428,38 @@ int main(int argc, char *argv[]) {
               "=c" (regs_leaf7[ECX]),
               "=d" (regs_leaf7[EDX])
             : "a" (7), "c" (0)
+        );
+        // EAX contains the maximum subleaf number
+        max_subleaf = regs_leaf7[EAX];
+    }
+
+    // Get extended features (CPUID leaf 7, subleaf 1) if supported
+    uint32_t regs_leaf7_sub1[4] = {0};
+    if (cpu.maxindex >= 7 && max_subleaf >= 1) {
+        __asm__ __volatile__(
+            "mov %%ebx, %%esi\n\t"
+            "cpuid\n\t"
+            "xchg %%esi, %%ebx"
+            : "=a" (regs_leaf7_sub1[EAX]),
+              "=S" (regs_leaf7_sub1[EBX]),
+              "=c" (regs_leaf7_sub1[ECX]),
+              "=d" (regs_leaf7_sub1[EDX])
+            : "a" (7), "c" (1)
+        );
+    }
+
+    // Get extended features (CPUID leaf 7, subleaf 2) if supported
+    uint32_t regs_leaf7_sub2[4] = {0};
+    if (cpu.maxindex >= 7 && max_subleaf >= 2) {
+        __asm__ __volatile__(
+            "mov %%ebx, %%esi\n\t"
+            "cpuid\n\t"
+            "xchg %%esi, %%ebx"
+            : "=a" (regs_leaf7_sub2[EAX]),
+              "=S" (regs_leaf7_sub2[EBX]),
+              "=c" (regs_leaf7_sub2[ECX]),
+              "=d" (regs_leaf7_sub2[EDX])
+            : "a" (7), "c" (2)
         );
     }
 
@@ -411,10 +492,30 @@ int main(int argc, char *argv[]) {
         }
     }
     
-    // Print CPU features from leaf 7 (if supported, Intel)
+    // Print CPU features from leaf 7, subleaf 0 (if supported)
     if (cpu.maxindex >= 7) {
         for (const cpufeat_t *p = cpu_features_leaf7; p->name != NULL; ++p) {
             if ((regs_leaf7[p->reg] & (1U << p->bit)) != 0) {
+                printf("%s'%s'", first ? " " : ", ", p->name);
+                first = false;
+            }
+        }
+    }
+
+    // Print CPU features from leaf 7, subleaf 1 (if supported)
+    if (cpu.maxindex >= 7 && max_subleaf >= 1) {
+        for (const cpufeat_t *p = cpu_features_leaf7_sub1; p->name != NULL; ++p) {
+            if ((regs_leaf7_sub1[p->reg] & (1U << p->bit)) != 0) {
+                printf("%s'%s'", first ? " " : ", ", p->name);
+                first = false;
+            }
+        }
+    }
+
+    // Print CPU features from leaf 7, subleaf 2 (if supported)
+    if (cpu.maxindex >= 7 && max_subleaf >= 2) {
+        for (const cpufeat_t *p = cpu_features_leaf7_sub2; p->name != NULL; ++p) {
+            if ((regs_leaf7_sub2[p->reg] & (1U << p->bit)) != 0) {
                 printf("%s'%s'", first ? " " : ", ", p->name);
                 first = false;
             }
