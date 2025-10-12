@@ -25,10 +25,10 @@ jobs:
     - name: Display CPU information
       run: |
         echo "=== CPU Information ==="
-        lscpu | grep -E "Vendor ID|Model name|Architecture"
+        lscpu
         echo ""
         echo "=== Detailed CPU Info ==="
-        cat /proc/cpuinfo | grep -E "vendor_id|model name|cpu family" | head -3
+        cat /proc/cpuinfo
 
     - name: Build with ${{ matrix.compiler }}
       env:
@@ -39,3 +39,8 @@ jobs:
       run: |
         echo "=== Running cpuid binary ==="
         ./cpuid
+
+    - name: Validate cpuid output
+      run: |
+        chmod +x .github/validate_cpuid.sh
+        .github/validate_cpuid.sh
