@@ -529,14 +529,25 @@ int main(int argc, char *argv[]) {
 
     printf(" }\n");
 
+    // Calculate display family and model according to Intel/AMD specification
+    // For family >= 15: display_family = family + extfamily
+    // For family >= 15: display_model = model + (extmodel << 4)
+    uint32_t display_family = cpu.family;
+    uint32_t display_model = cpu.model;
+    
+    if (cpu.family == 0x0F) {
+        display_family = cpu.family + cpu.extfamily;
+        display_model = cpu.model + (cpu.extmodel << 4);
+    } else if (cpu.family == 0x06) {
+        // Intel uses extended model for family 6 as well
+        display_model = cpu.model + (cpu.extmodel << 4);
+    }
+
     // Print CPU information
     printf("=%s=%u\n", "signature", cpu.signature);
     printf("=%s=%u\n", "stepping", cpu.stepping);
-    printf("=%s=%u\n", "model", cpu.model);
-    printf("=%s=%u\n", "family", cpu.family);
-    printf("=%s=%u\n", "brand", cpu.brand);
-    printf("=%s=%u\n", "extmodel", cpu.extmodel);
-    printf("=%s=%u\n", "extfamily", cpu.extfamily);
+    printf("=%s=%u\n", "model", display_model);
+    printf("=%s=%u\n", "family", display_family);
 
     return 0;
 }
