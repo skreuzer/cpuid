@@ -85,22 +85,8 @@ if [ -f /proc/cpuinfo ]; then
     echo "  Stepping: $CPUID_STEPPING"
     echo ""
 else
-    echo -e "${YELLOW}WARNING: /proc/cpuinfo not available${NC}"
-    SYSTEM_VENDOR=""
-fi
-
-# Get vendor from lscpu if available
-if command -v lscpu &> /dev/null; then
-    LSCPU_VENDOR=$(lscpu | grep "Vendor ID:" | awk '{print $3}' | tr '[:upper:]' '[:lower:]' || true)
-    if [ -n "$LSCPU_VENDOR" ]; then
-        echo "LSCPU Vendor: $LSCPU_VENDOR"
-    else
-        echo -e "${YELLOW}WARNING: lscpu does not show Vendor ID${NC}"
-    fi
-    echo ""
-else
-    echo -e "${YELLOW}WARNING: lscpu command not available${NC}"
-    LSCPU_VENDOR=""
+    echo -e "${RED}ERROR: /proc/cpuinfo not available${NC}"
+    exit 1
 fi
 
 echo "=========================================="
@@ -108,7 +94,7 @@ echo "Validation Tests"
 echo "=========================================="
 echo ""
 
-# Test 1: Vendor validation against /proc/cpuinfo
+# Test 1: Vendor validation
 if [ -n "$SYSTEM_VENDOR" ]; then
     # Normalize vendor names (GenuineIntel -> intel, AuthenticAMD -> amd)
     NORMALIZED_SYSTEM_VENDOR=""
@@ -119,29 +105,13 @@ if [ -n "$SYSTEM_VENDOR" ]; then
     fi
     
     if [ "$CPUID_VENDOR" = "$NORMALIZED_SYSTEM_VENDOR" ]; then
-        print_result "Vendor match (/proc/cpuinfo)" "PASS" "cpuid=$CPUID_VENDOR, system=$NORMALIZED_SYSTEM_VENDOR"
+        print_result "Vendor match" "PASS" "cpuid=$CPUID_VENDOR, system=$NORMALIZED_SYSTEM_VENDOR"
     else
-        print_result "Vendor match (/proc/cpuinfo)" "FAIL" "cpuid=$CPUID_VENDOR, system=$NORMALIZED_SYSTEM_VENDOR"
+        print_result "Vendor match" "FAIL" "cpuid=$CPUID_VENDOR, system=$NORMALIZED_SYSTEM_VENDOR"
     fi
 fi
 
-# Test 2: Vendor validation against lscpu
-if [ -n "$LSCPU_VENDOR" ]; then
-    NORMALIZED_LSCPU_VENDOR=""
-    if [[ "$LSCPU_VENDOR" == "genuineintel" ]]; then
-        NORMALIZED_LSCPU_VENDOR="intel"
-    elif [[ "$LSCPU_VENDOR" == "authenticamd" ]]; then
-        NORMALIZED_LSCPU_VENDOR="amd"
-    fi
-    
-    if [ "$CPUID_VENDOR" = "$NORMALIZED_LSCPU_VENDOR" ]; then
-        print_result "Vendor match (lscpu)" "PASS" "cpuid=$CPUID_VENDOR, lscpu=$NORMALIZED_LSCPU_VENDOR"
-    else
-        print_result "Vendor match (lscpu)" "FAIL" "cpuid=$CPUID_VENDOR, lscpu=$NORMALIZED_LSCPU_VENDOR"
-    fi
-fi
-
-# Test 3: CPU Family validation
+# Test 2: CPU Family validation
 if [ -n "$SYSTEM_FAMILY" ] && [ -n "$CPUID_FAMILY" ]; then
     if [ "$CPUID_FAMILY" = "$SYSTEM_FAMILY" ]; then
         print_result "CPU Family match" "PASS" "cpuid=$CPUID_FAMILY, system=$SYSTEM_FAMILY"
@@ -150,7 +120,7 @@ if [ -n "$SYSTEM_FAMILY" ] && [ -n "$CPUID_FAMILY" ]; then
     fi
 fi
 
-# Test 4: CPU Model validation
+# Test 3: CPU Model validation
 if [ -n "$SYSTEM_MODEL" ] && [ -n "$CPUID_MODEL" ]; then
     if [ "$CPUID_MODEL" = "$SYSTEM_MODEL" ]; then
         print_result "CPU Model match" "PASS" "cpuid=$CPUID_MODEL, system=$SYSTEM_MODEL"
@@ -159,7 +129,7 @@ if [ -n "$SYSTEM_MODEL" ] && [ -n "$CPUID_MODEL" ]; then
     fi
 fi
 
-# Test 5: CPU Stepping validation
+# Test 4: CPU Stepping validation
 if [ -n "$SYSTEM_STEPPING" ] && [ -n "$CPUID_STEPPING" ]; then
     if [ "$CPUID_STEPPING" = "$SYSTEM_STEPPING" ]; then
         print_result "CPU Stepping match" "PASS" "cpuid=$CPUID_STEPPING, system=$SYSTEM_STEPPING"
@@ -168,7 +138,7 @@ if [ -n "$SYSTEM_STEPPING" ] && [ -n "$CPUID_STEPPING" ]; then
     fi
 fi
 
-# Test 6: Verify cpuid binary produces valid output format
+# Test 5: Verify cpuid binary produces valid output format
 if echo "$CPUID_OUTPUT" | grep -q "^+"; then
     print_result "Output format (class definition)" "PASS" "Found class definition line"
 else
@@ -187,7 +157,7 @@ else
     print_result "Output format (features array)" "FAIL" "Missing features array"
 fi
 
-# Test 7: Verify some common CPU features are detected
+# Test 6: Verify some common CPU features are detected
 FEATURES=$(echo "$CPUID_OUTPUT" | grep "@features=" | sed "s/@features= { //g" | sed "s/ }//g")
 
 # Check for FPU (should be present on all modern x86 CPUs)
