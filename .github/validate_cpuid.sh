@@ -23,11 +23,11 @@ print_result() {
     if [ "$result" = "PASS" ]; then
         echo -e "${GREEN}✓ PASS${NC}: $test_name"
         [ -n "$details" ] && echo "  Details: $details"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
     else
         echo -e "${RED}✗ FAIL${NC}: $test_name"
         [ -n "$details" ] && echo "  Details: $details"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
     fi
 }
 
@@ -44,7 +44,10 @@ fi
 
 # Run cpuid and capture output
 echo "Running cpuid binary..."
-CPUID_OUTPUT=$(./cpuid)
+if ! CPUID_OUTPUT=$(./cpuid); then
+    echo -e "${RED}ERROR: cpuid binary failed to run (unsupported CPU vendor?)${NC}"
+    exit 1
+fi
 echo "$CPUID_OUTPUT"
 echo ""
 
