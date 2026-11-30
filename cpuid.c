@@ -480,9 +480,12 @@ int main(int argc, char *argv[]) {
     uint32_t regs_amd_ext[4] = {0};
     uint32_t max_ext_leaf = 0;
     if (cpu.type == VENDOR_AMD) {
-        // First check maximum extended leaf
-        do_cpuid(0x80000000, regs);
-        max_ext_leaf = regs[EAX];
+        // First check maximum extended leaf. Use a separate register
+        // array so the leaf 1 results in regs are preserved; they are
+        // needed later to print the leaf 1 feature list.
+        uint32_t regs_max_ext[4] = {0};
+        do_cpuid(0x80000000, regs_max_ext);
+        max_ext_leaf = regs_max_ext[EAX];
         
         if (max_ext_leaf >= 0x80000001) {
             do_cpuid(0x80000001, regs_amd_ext);
