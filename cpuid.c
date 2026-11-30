@@ -16,8 +16,8 @@
 #define MODEL_SHIFT     4
 #define FAMILY_MASK     0xf
 #define FAMILY_SHIFT    8
-#define BRAND_MASK      0x3
-#define BRAND_SHIFT     12
+#define TYPE_MASK       0x3
+#define TYPE_SHIFT      12
 #define EXTMODEL_MASK   0xf
 #define EXTMODEL_SHIFT  16
 #define EXTFAMILY_MASK  0xff
@@ -46,7 +46,7 @@ typedef struct {
     uint32_t family;
     uint32_t signature;
     uint32_t stepping;
-    uint32_t brand;
+    uint32_t proctype;
     uint32_t extmodel;
     uint32_t extfamily;
 } cpu_t;
@@ -132,7 +132,7 @@ int main(int argc, char *argv[]) {
         .family = 0,
         .signature = 0,
         .stepping = 0,
-        .brand = 0,
+        .proctype = 0,
         .extmodel = 0,
         .extfamily = 0
     };
@@ -451,7 +451,7 @@ int main(int argc, char *argv[]) {
     cpu.stepping  = (regs[EAX] >> STEPPING_SHIFT)  & STEPPING_MASK;
     cpu.model     = (regs[EAX] >> MODEL_SHIFT)     & MODEL_MASK;
     cpu.family    = (regs[EAX] >> FAMILY_SHIFT)    & FAMILY_MASK;
-    cpu.brand     = (regs[EAX] >> BRAND_SHIFT)     & BRAND_MASK;
+    cpu.proctype  = (regs[EAX] >> TYPE_SHIFT)      & TYPE_MASK;
     cpu.extmodel  = (regs[EAX] >> EXTMODEL_SHIFT)  & EXTMODEL_MASK;
     cpu.extfamily = (regs[EAX] >> EXTFAMILY_SHIFT) & EXTFAMILY_MASK;
 
