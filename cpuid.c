@@ -104,13 +104,35 @@ static inline void do_cpuid_ex(uint32_t ax, uint32_t cx, uint32_t *p) {
 /**
  * Print CPU features from a feature array
  *
+ * A feature reported by more than one leaf (for example stibp and
+ * ssbd, reported by both leaf 7 and AMD leaf 0x80000008) is printed
+ * only the first time it is seen.
+ *
  * @param features  Array of CPU feature definitions (NULL-terminated)
  * @param regs      Register values to check against
  * @param first     Pointer to first-item flag (modified by function)
  */
 static void print_features(const cpufeat_t *features, const uint32_t *regs, bool *first) {
+    // Names of features printed so far; features are printed in a
+    // single pass over all tables, so this can live in the function.
+    static const char *printed[512];
+    static unsigned int printed_count = 0;
+
     for (const cpufeat_t *p = features; p->name != NULL; ++p) {
         if ((regs[p->reg] & (1U << p->bit)) != 0) {
+            bool seen = false;
+            for (unsigned int i = 0; i < printed_count; ++i) {
+                if (strcmp(printed[i], p->name) == 0) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (seen) {
+                continue;
+            }
+            if (printed_count < sizeof(printed) / sizeof(printed[0])) {
+                printed[printed_count++] = p->name;
+            }
             printf("%s'%s'", *first ? " " : ", ", p->name);
             *first = false;
         }
