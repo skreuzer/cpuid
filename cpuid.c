@@ -59,27 +59,6 @@ typedef struct {
 } cpufeat_t;
 
 /**
- * Execute CPUID instruction with given leaf value
- *
- * @param ax    CPUID leaf (EAX input)
- * @param p     Output array for EAX, EBX, ECX, EDX registers
- *
- * Note: EBX is preserved via ESI to maintain PIC compatibility
- */
-static inline void do_cpuid(uint32_t ax, uint32_t *p) {
-    __asm__ __volatile__(
-        "mov %%ebx, %%esi\n\t"
-        "cpuid\n\t"
-        "xchg %%esi, %%ebx"
-        : "=a" (p[EAX]),  // EAX
-          "=S" (p[EBX]),  // EBX (via ESI)
-          "=c" (p[ECX]),  // ECX
-          "=d" (p[EDX])   // EDX
-        : "a" (ax)
-    );
-}
-
-/**
  * Execute CPUID instruction with given leaf and subleaf values
  *
  * @param ax    CPUID leaf (EAX input)
@@ -99,6 +78,22 @@ static inline void do_cpuid_ex(uint32_t ax, uint32_t cx, uint32_t *p) {
           "=d" (p[EDX])   // EDX
         : "a" (ax), "c" (cx)
     );
+}
+
+/**
+ * Execute CPUID instruction with given leaf value and subleaf 0
+ *
+ * CPUID always consumes ECX as the subleaf index, so delegate to
+ * do_cpuid_ex() with an explicit subleaf of 0 rather than leaving
+ * ECX uninitialized.
+ *
+ * @param ax    CPUID leaf (EAX input)
+ * @param p     Output array for EAX, EBX, ECX, EDX registers
+ *
+ * Note: EBX is preserved via ESI to maintain PIC compatibility
+ */
+static inline void do_cpuid(uint32_t ax, uint32_t *p) {
+    do_cpuid_ex(ax, 0, p);
 }
 
 /**
@@ -307,6 +302,7 @@ int main(int argc, char *argv[]) {
         { "la57",         ECX, 16 },  // 5-level paging
         { "rdpid",        ECX, 22 },  // RDPID instruction and IA32_TSC_AUX
         { "kl",           ECX, 23 },  // Key Locker
+        { "bus-lock-detect", ECX, 24 }, // Bus lock detection
         { "cldemote",     ECX, 25 },  // Cache line demote
         { "movdiri",      ECX, 27 },  // MOVDIRI instruction
         { "movdir64b",    ECX, 28 },  // MOVDIR64B instruction
@@ -366,6 +362,7 @@ int main(int argc, char *argv[]) {
         { "avx-ifma",     EAX, 23 },  // AVX IFMA instructions
         { "lam",          EAX, 26 },  // Linear Address Masking
         { "msrlist",      EAX, 27 },  // RDMSRLIST/WRMSRLIST instructions
+        { "movrs",        EAX, 31 },  // MOVRS instruction
         // EBX features (CPUID.07H.01H:EBX)
         { "ia32-ppin",    EBX,  0 },  // IA32_PPIN and IA32_PPIN_CTL MSRs
         // EDX features (CPUID.07H.01H:EDX)
@@ -474,6 +471,7 @@ int main(int argc, char *argv[]) {
         { "psfd",         EBX, 28 },  // Predictive store forward disable
         { "btc-no",       EBX, 29 },  // Not vulnerable to BTC
         { "ibpb-ret",     EBX, 30 },  // IBPB clears return address predictor
+        { "brs",          EBX, 31 },  // Branch sampling
         { NULL,           0,    0 }
     };
 
@@ -574,8 +572,8 @@ int main(int argc, char *argv[]) {
     printf(" }\n");
 
     // Calculate display family and model according to Intel/AMD specification
-    // For family >= 15: display_family = family + extfamily
-    // For family >= 15: display_model = model + (extmodel << 4)
+    // For family == 0x0F: display_family = family + extfamily
+    // For family == 0x0F: display_model = model + (extmodel << 4)
     uint32_t display_family = cpu.family;
     uint32_t display_model = cpu.model;
     
