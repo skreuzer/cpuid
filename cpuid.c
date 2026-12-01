@@ -435,6 +435,18 @@ int main(int argc, char *argv[]) {
         { NULL,           0,    0 }
     };
 
+    // Extended features shared with Intel (CPUID leaf 0x80000001, EDX).
+    // Intel defines only this subset of the leaf; the full table above
+    // (cpu_features_amd_ext) is AMD specific.
+    static const cpufeat_t cpu_features_intel_ext[] = {
+        // EDX features (CPUID.80000001H:EDX) - shared subset
+        { "syscall",      EDX, 11 },  // SYSCALL/SYSRET instructions
+        { "nx",           EDX, 20 },  // Execute disable bit
+        { "pdpe1gb",      EDX, 26 },  // 1GB pages
+        { "lm",           EDX, 29 },  // Long mode (x86-64/EM64T)
+        { NULL,           0,    0 }
+    };
+
     // AMD extended features (CPUID leaf 0x80000008, EBX)
     static const cpufeat_t cpu_features_amd_ext2[] = {
         // EBX features (CPUID.80000008H:EBX)
@@ -498,19 +510,21 @@ int main(int argc, char *argv[]) {
         do_cpuid_ex(7, 2, regs_leaf7_sub2);
     }
 
-    // Get AMD extended features (CPUID leaf 0x80000001) if supported
-    uint32_t regs_amd_ext[4] = {0};
+    // Get extended features (CPUID leaf 0x80000001) if supported.
+    // The leaf exists on both Intel and AMD; which feature table
+    // applies to its results depends on the vendor.
+    uint32_t regs_ext[4] = {0};
     uint32_t max_ext_leaf = 0;
-    if (cpu.type == VENDOR_AMD) {
+    {
         // First check maximum extended leaf. Use a separate register
         // array so the leaf 1 results in regs are preserved; they are
         // needed later to print the leaf 1 feature list.
         uint32_t regs_max_ext[4] = {0};
         do_cpuid(0x80000000, regs_max_ext);
         max_ext_leaf = regs_max_ext[EAX];
-        
+
         if (max_ext_leaf >= 0x80000001) {
-            do_cpuid(0x80000001, regs_amd_ext);
+            do_cpuid(0x80000001, regs_ext);
         }
     }
 
@@ -544,7 +558,12 @@ int main(int argc, char *argv[]) {
 
     // Print AMD extended features (CPUID 0x80000001)
     if (cpu.type == VENDOR_AMD && max_ext_leaf >= 0x80000001) {
-        print_features(cpu_features_amd_ext, regs_amd_ext, &first);
+        print_features(cpu_features_amd_ext, regs_ext, &first);
+    }
+
+    // Print Intel extended features (CPUID 0x80000001)
+    if (cpu.type == VENDOR_INTEL && max_ext_leaf >= 0x80000001) {
+        print_features(cpu_features_intel_ext, regs_ext, &first);
     }
 
     // Print AMD extended features 2 (CPUID 0x80000008)
